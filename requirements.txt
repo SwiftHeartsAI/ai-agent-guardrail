@@ -1,0 +1,25 @@
+# Talk to the GPT-5-mini deployments in Azure AI Foundry
+openai==3.41.0
+# Read the Azure settings from the .env file
+python-dotenv==1.2.4
+# Count prompt tokens before each judge call (o200k_base tokenizer)
+tiktoken==0.14.0
+# Build the sandbox agent and pause it for human approval
+langgraph==1.2.19
+# Connect LangGraph to the Azure OpenAI model
+langchain-openai==1.7.3
+# Check every test case against the JSON schema
+jsonschema==4.26.0
+# Calculate F1, precision, recall and the confusion matrix
+scikit-learn==1.9.1
+# 95% confidence intervals for the false-allow, over-block and attack success rates
+scipy==1.18.1
+# Load and save the evaluation results as tables (CSV)
+pandas==3.1.0
+# Draw the confusion matrix and results charts
+matplotlib==3.11.2
+# Build the demo app (1.65.0, not 1.66.1: on Streamlit Cloud, 1.66.1 failed to serve
+# its own JavaScript files, error 500)
+streamlit==1.65.0
+# Run the unit tests
+pytest==9.2.0

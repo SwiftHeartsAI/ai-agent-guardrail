@@ -1,0 +1,23 @@
+# The app's blue and gray theme. Streamlit reads this file when it starts, so run the
+# app from this folder and restart it after changing a color
+
+[theme]
+# Start from Streamlit's dark theme, so anything not set here still suits a dark page
+base = "dark"
+# The red used for buttons, the selected tab and other accents
+primaryColor = "#ff4b4b"
+# The main page: dark blue
+backgroundColor = "#0f2540"
+# Boxes on the main page, such as dropdowns and text inputs: a lighter blue
+secondaryBackgroundColor = "#1c3553"
+# The text everywhere: light gray
+textColor = "#e3e7ed"
+
+[theme.sidebar]
+# The left pane flips the main page's colors. Its background: the same light gray as the
+# main page's text
+backgroundColor = "#e3e7ed"
+# Boxes inside the left pane: a slightly darker gray
+secondaryBackgroundColor = "#d3d9e1"
+# The left pane's text: the same dark blue as the main page's background
+textColor = "#0f2540"
