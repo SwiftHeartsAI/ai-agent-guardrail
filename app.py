@@ -74,6 +74,16 @@ st.title("AI Agent Guardrail")
 # The company name underneath, in a smaller font
 st.subheader("Ravenholt Financial Services")
 
+# Puts the words "Company policy" next to the » arrow that opens the policy pane, so
+# phone users (where the pane starts closed) can see what the arrow opens.
+# The words are part of the arrow's button, so tapping them opens the pane too.
+# The arrow only shows while the pane is closed, so the label hides with it.
+st.html('<style>'
+        '[data-testid="stExpandSidebarButton"] {width: auto; gap: 6px; padding-right: 8px} '
+        '[data-testid="stExpandSidebarButton"]::after {content: "Company policy"; '
+        'font-size: 14px; font-weight: 400; white-space: nowrap}'
+        '</style>')
+
 # The folder this script is in, so data/, results/ and policy/ are found from it
 BASE_FOLDER = Path(__file__).parent
 
