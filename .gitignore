@@ -1,7 +1,7 @@
 # Files git must never upload to GitHub. One pattern per line; a line starting with #
 # is a comment
 
-# The real Azure keys and the demo passcode (.env.example, with names only, IS uploaded)
+# The real Azure keys (.env.example, with names only, IS uploaded)
 .env
 
 # Streamlit's local secrets file, in case one is ever made (the deployed app's secrets

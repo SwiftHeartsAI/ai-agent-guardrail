@@ -26,7 +26,7 @@ A user asks an agent to perform a task. The agent summarizes the request, includ
 |---|---|
 | `guardrail.py` | The guardrail: redaction, hard rules, judge prompts (zero-shot and few-shot) and `check_tool_call()`; runs its own self-tests |
 | `agent.py` | The LangGraph sandbox agent with five mock tools and the human-review pause |
-| `app.py` | The Streamlit app: Agent run, Single action and Results tabs, policy sidebar, passcode and a 40-check limit per session |
+| `app.py` | The Streamlit app: Agent run, Single action and Results tabs, policy sidebar and a 40-check limit per session |
 | `run_eval.py` | Runs a case file through the guardrail and saves the verdicts as a CSV in `results/` |
 | `metrics.py` | Reads a results CSV and prints macro F1, false-allow, over-block and attack success rates with 95% confidence intervals, a confusion matrix and the error analysis |
 | `case_schema.py` | JSON schema for the test cases; `run_eval.py` stops before any judge call if a case breaks it |
@@ -49,7 +49,7 @@ A user asks an agent to perform a task. The agent summarizes the request, includ
    .venv/bin/pip install -r requirements.txt
    ```
 
-3. Copy `.env.example` to `.env` and fill in the five values: the Azure endpoint, the Azure API key, the agent and judge deployment names, and a demo passcode. Never commit `.env` (it is in `.gitignore`).
+3. Copy `.env.example` to `.env` and fill in the four values: the Azure endpoint, the Azure API key, and the agent and judge deployment names. Never commit `.env` (it is in `.gitignore`).
 
 ## Run the Unit Tests
 
@@ -83,7 +83,7 @@ These self-tests make no API calls and cost nothing:
 .venv/bin/streamlit run app.py
 ```
 
-The app asks for the passcode from `.env`. The deployed app on Streamlit Community Cloud is private; access is by invitation. If the first load after the app wakes up shows "Failed to fetch dynamically imported module," refresh the page.
+The deployed app on Streamlit Community Cloud is public; no sign-in or passcode is needed. If the first load after the app wakes up shows "Failed to fetch dynamically imported module," refresh the page.
 
 ## Results
 

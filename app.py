@@ -4,25 +4,18 @@ escalated calls for a human to approve or deny (Figure 1, Layer 3); "Single acti
 checks one tool call you type in; "Results" shows the evaluation results, either a
 saved run or a JSON case file you upload. Every verdict is shown as a card with a
 colored badge, a confidence bar, the deciding layer and the evidence highlighted in
-the arguments. The sidebar shows the policy. The app opens only after the demo
-passcode is entered, and each browser session can make at most MAX_CHECKS guardrail
-checks. Run it from the ai-agent-guardrail
-folder with "streamlit run app.py"."""
+the arguments. The sidebar shows the policy. Each browser session can make at most
+MAX_CHECKS guardrail checks. Run it from the ai-agent-guardrail folder with
+"streamlit run app.py"."""
 
 # Import copy to take a frozen "before" snapshot of the sandbox
 import copy
-
-# Import hmac to compare the typed passcode with the real one safely
-import hmac
 
 # Import html to make text safe to show inside HTML (so < or & can't break the page)
 import html
 
 # Import json to read uploaded case files and to show arguments as formatted text
 import json
-
-# Import os to read the demo passcode from the environment variables
-import os
 
 # Import re for the regular expressions that find the evidence in the arguments
 import re
@@ -134,8 +127,6 @@ DEFAULTS = {
     "single": None,
     # The last uploaded file's results: (file name, results table)
     "upload": None,
-    # Whether the right passcode has been entered in this session
-    "unlocked": False,
     # How many guardrail checks this session has made so far
     "checks_used": 0,
     # How many of the current agent run's checks are already in checks_used
@@ -161,42 +152,8 @@ def run_config() -> dict:
 
 
 #======================================================================================
-# Section 3: Passcode gate and check limit
+# Section 3: Check limit
 #======================================================================================
-
-# The demo passcode. On Streamlit Cloud it is saved in the app's secrets, which
-# Streamlit also makes available as environment variables. Locally it is in .env,
-# which guardrail.py already loaded with load_dotenv() when it was imported
-DEMO_PASSCODE = os.getenv("DEMO_PASSCODE")
-
-# No passcode set up: stop instead of opening the app to everyone (fail closed)
-if not DEMO_PASSCODE:
-    # Say what is missing
-    st.error("The demo passcode is not set up (DEMO_PASSCODE is missing).")
-    # Stop drawing the page here; nothing below runs
-    st.stop()
-
-# Until the right passcode is entered in this session, show only the passcode box
-if not st.session_state.unlocked:
-    # type="password" shows dots instead of the characters typed
-    entered = st.text_input("Demo passcode", type="password")
-    # Something was typed and Enter was pressed
-    if entered:
-        # compare_digest takes the same time whether the first or the last character
-        # is wrong, so the timing can't give the passcode away; it compares bytes,
-        # so both texts are encoded first
-        if hmac.compare_digest(entered.encode(), DEMO_PASSCODE.encode()):
-            # Remember it for the rest of this session
-            st.session_state.unlocked = True
-            # Rerun from the top so the full app is drawn
-            st.rerun()
-        # The passcode doesn't match
-        else:
-            # Say so without revealing anything about the real one
-            st.error("Wrong passcode.")
-    # Stop here, so the sidebar, the tabs and every judge call stay locked
-    st.stop()
-
 
 def checks_left() -> int:
     """How many guardrail checks this session can still make"""
