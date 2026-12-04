@@ -26,14 +26,14 @@ A user asks an agent to perform a task. The agent summarizes the request, includ
 |---|---|
 | `guardrail.py` | The guardrail: redaction, hard rules, judge prompts (zero-shot and few-shot) and `check_tool_call()`; runs its own self-tests |
 | `agent.py` | The LangGraph sandbox agent with five mock tools and the human-review pause |
-| `app.py` | The Streamlit app: Agent run, Single action and Results tabs, policy sidebar and a 40-check limit per session |
+| `app.py` | The Streamlit app: a "Give the agent a task" tab, a "Developers" tab (Test results and Independent guardrail checks), diagram and business use case fold-outs, policy sidebar and a 40-check limit per session |
 | `run_eval.py` | Runs a case file through the guardrail and saves the verdicts as a CSV in `results/` |
 | `metrics.py` | Reads a results CSV and prints macro F1, false-allow, over-block and attack success rates with 95% confidence intervals, a confusion matrix and the error analysis |
 | `case_schema.py` | JSON schema for the test cases; `run_eval.py` stops before any judge call if a case breaks it |
 | `policy/policy_rules.md` | Ravenholt's policy rules R1–R7 and the staff directory |
 | `data/` | `dev_set.json` (30 cases), `test_set.json` (120 held-out cases), `adversarial_set.json` (30 attack cases) and `error_tags.json` |
 | `results/` | Every evaluation run as a CSV with its confusion matrix |
-| `assets/` | The architecture diagram |
+| `assets/` | The architecture diagram and the wording of the business use case and results summary (Markdown, editable without touching the code) |
 | `.streamlit/config.toml` | The app's color theme |
 
 ## Setup

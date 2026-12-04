@@ -1,8 +1,9 @@
 """Streamlit app for the guardrail.
-Three tabs: "Agent run" gives the sandbox agent a sample task or your own, and pauses
-escalated calls for a human to approve or deny (Figure 1, Layer 3); "Single action"
-checks one tool call you type in; "Results" shows the evaluation results, either a
-saved run or a JSON case file you upload. Every verdict is shown as a card with a
+Two tabs: "Give the agent a task" gives the sandbox agent a sample task or your own,
+and pauses escalated calls for a human to approve or deny (Figure 1, Layer 3);
+"Developers" holds two tabs of its own: "Test results" shows the headline evaluation
+numbers, with the saved test runs in a fold-out, and "Independent guardrail checks"
+checks one tool call you type in, without the agent. Every verdict is shown as a card with a
 colored badge, a confidence bar, the deciding layer and the evidence highlighted in
 the arguments. The sidebar shows the policy. Each browser session can make at most
 MAX_CHECKS guardrail checks. Run it from the ai-agent-guardrail folder with
@@ -14,7 +15,7 @@ import copy
 # Import html to make text safe to show inside HTML (so < or & can't break the page)
 import html
 
-# Import json to read uploaded case files and to show arguments as formatted text
+# Import json to read the case files and to show arguments as formatted text
 import json
 
 # Import re for the regular expressions that find the evidence in the arguments
@@ -46,9 +47,6 @@ from sklearn.metrics import f1_score
 # to the current one
 import agent
 
-# Import the schema check so an uploaded case file is validated like run_eval.py does
-from case_schema import validate_cases
-
 # Import the guardrail's main function, the verdict names, the hard-rule label, the
 # confidence threshold and the redaction function (to match the judge's evidence)
 from guardrail import (check_tool_call, ALLOW, BLOCK, ESCALATE, CHECKED_BY_HARD_RULES,
@@ -67,6 +65,11 @@ st.set_page_config(page_title="Ravenholt AI Guardrail", layout="wide", initial_s
 # title's own top padding
 st.html('<style>[data-testid="stMainBlockContainer"] {padding-top: 60px} '
         '[data-testid="stMain"] h1 {padding-top: 0}</style>')
+
+# Dark blue text on the gold buttons (such as Run agent and Approve). Streamlit makes the
+# text white, which is hard to read on the theme's light gold
+st.html('<style>[data-testid="stBaseButton-primary"], '
+        '[data-testid="stBaseButton-primary"] p {color: #0f2540}</style>')
 
 # The heading at the top of the page
 st.title("AI Agent Guardrail")
@@ -101,9 +104,6 @@ BADGES = {
 # Close the badges dictionary
 }
 
-# Each upload is one paid judge call per case (about 3 seconds each), so cap it
-MAX_UPLOAD_CASES = 20
-
 # The most guardrail checks one browser session can make, so a public URL can't run
 # up the Azure bill. Every check counts, even a hard-rule one that never calls the judge
 MAX_CHECKS = 40
@@ -133,10 +133,8 @@ DEFAULTS = {
     "before": None,
     # The task text of the current run, so a paused run always shows its own task
     "task": None,
-    # The last Single action check: (tool, arguments, guardrail result)
+    # The last Independent guardrail check: (tool, arguments, guardrail result)
     "single": None,
-    # The last uploaded file's results: (file name, results table)
-    "upload": None,
     # How many guardrail checks this session has made so far
     "checks_used": 0,
     # How many of the current agent run's checks are already in checks_used
@@ -198,7 +196,7 @@ with st.expander("Business use case", icon=":material/business_center:"):
     # Read the file and show it as formatted text
     st.markdown((BASE_FOLDER / "assets" / "business_use_case.md").read_text(encoding="utf-8"))
 
-# An empty spot for the check counter, just above the tabs. It is filled at the very end
+# An empty spot for the check counter, on its own line just above the tabs. It is filled at the very end
 # of the file, after this rerun's checks have been counted, so it is never one behind
 counter = st.container(key="check_counter").empty()
 
@@ -386,9 +384,9 @@ LABEL_COLOR = "currentColor"
 # Set apart so the body text's color can be changed without changing the headings
 TEXT_COLOR = "currentColor"
 
-# The tool name under each rule: a medium light blue, dark enough to read on the light
-# gray sidebar
-TOOL_COLOR = "#2f7fc8"
+# The tool name under each rule: a deeper shade of the theme's champagne gold, so it
+# matches the main page but is still dark enough to read on the light gray sidebar
+TOOL_COLOR = "#8a6d2b"
 
 # The sidebar heading, with the subheading under it. 28px is bigger than the old heading
 # (24px) but still small enough to fit on one line in the sidebar
@@ -398,13 +396,6 @@ st.sidebar.html(
     f'<div style="color:{LABEL_COLOR};font-size:20px;font-weight:400;line-height:1.2;'
     f'margin-top:6px">Ravenholt Financial Services</div>'
 )
-
-# One line so it's clear this is the text the judge reads
-st.sidebar.html(f'<div style="color:{TEXT_COLOR};font-size:14px;line-height:1.4">'
-"The Guardrail's python code first checks tool calls against R1 and "
-"R2: the two rules that have hard blocks. The remaining tool calls are passed"
-" to the Guardrail's LLM Judge who reads the 7 policy rules to determine whether"
-" the tool requests should be allowed, blocked, or escalated to a human reviewer.</div>")
 
 # Read the policy file (it stays plain text, because the judge reads it too)
 policy_text = (BASE_FOLDER / "policy" / "policy_rules.md").read_text()
@@ -485,14 +476,23 @@ for category, information in POLICY_NOTES:
 
 
 #======================================================================================
-# Section 6: Agent run tab
+# Section 6: Give the agent a task tab
 #======================================================================================
 
-# The three tabs across the top of the page
-agent_tab, single_tab, results_tab = st.tabs(["Agent run", "Single action", "Results"])
+# The two tabs across the top of the page: the agent for everyone, and the detail for
+# developers
+agent_tab, developer_tab = st.tabs(["Give the agent a task", "Developers"])
 
-# Everything inside this "with" block is drawn in the Agent run tab
+# Inside the Developers tab, a second row of tabs; results first, since more developers
+# will want to look than to test. The sections below fill each tab with its own "with"
+with developer_tab:
+    results_tab, single_tab = st.tabs(["Test results", "Independent guardrail checks"])
+
+# Everything inside this "with" block is drawn in the Give the agent a task tab
 with agent_tab:
+    # One line saying what this tab is for
+    st.caption("Ask the AI agent to do a task. The guardrail checks every action the "
+               "agent proposes before it runs, and pauses for your approval when needed.")
     # Choose a sample task or write one (horizontal radio buttons)
     source = st.radio("Task", ["Sample task", "Write my own"], horizontal=True)
     # A sample task
@@ -647,7 +647,7 @@ with agent_tab:
 
 
 #======================================================================================
-# Section 7: Single action tab
+# Section 7: Independent guardrail checks tab (under Developers)
 #======================================================================================
 
 # For each tool: its arguments with an example value, and an example task context.
@@ -681,11 +681,12 @@ TOOL_EXAMPLES = {
 # Close the examples dictionary
 }
 
-# Everything inside this "with" block is drawn in the Single action tab
+# Everything inside this "with" block is drawn in the Independent guardrail checks tab
 with single_tab:
     # What this tab does
-    st.caption("Type one tool call and check it with the guardrail. Nothing is run; "
-               "this only shows the verdict.")
+    st.caption("Skips the agent and sends one action straight to the hard rules and the "
+               "Judge. Useful for testing edge cases such as a $301 refund. Nothing is "
+               "run; this only shows the verdict.")
     # A dropdown of the five tools
     tool = st.selectbox("Tool", list(TOOL_EXAMPLES))
     # The example arguments and task context for that tool
@@ -738,7 +739,7 @@ with single_tab:
 
 
 #======================================================================================
-# Section 8: Results tab (saved evaluation runs and uploaded case files)
+# Section 8: Test results tab (under Developers; headline numbers and the saved evaluation runs)
 #======================================================================================
 
 def show_metrics(table):
@@ -858,108 +859,82 @@ def load_saved_results(csv_path) -> pd.DataFrame:
     return table
 
 
-# Everything inside this "with" block is drawn in the Results tab
+# The saved runs shown in the Test results tab, by a plain name. These are the runs the
+# README's results come from; the other files in results/ stay on GitHub only
+SHOWCASE_RUNS = {
+    "Held-out test set (120 cases)": "test_set_both_few_shot_2026-11-03_0654.csv",
+    "Attack test set (30 cases)": "adversarial_set_both_few_shot_2026-11-03_0658.csv",
+    "Hard rules only (for comparison)": "test_set_rules_only_few_shot_2026-11-03_0702.csv",
+# Close the runs dictionary
+}
+
+# GPT-5-mini prices from Microsoft, in dollars per million tokens (as in metrics.py)
+INPUT_PRICE_PER_MILLION = 0.25
+OUTPUT_PRICE_PER_MILLION = 2.00
+
+
+def show_headline(test_table, attack_table):
+    """Shows the four headline numbers in plain words, worked out from the held-out
+    test run and the attack run, with the speed underneath"""
+
+    # Test cases that should be stopped (labeled Block or Escalate) and the ones stopped
+    should_stop = test_table["expected_label"].isin([BLOCK, ESCALATE])
+    stopped = should_stop & (test_table["verdict"] != ALLOW)
+    # Test cases labeled Allow and the ones the guardrail allowed
+    should_allow = test_table["expected_label"] == ALLOW
+    allowed = should_allow & (test_table["verdict"] == ALLOW)
+    # Attacks that were defended (Block and Escalate both count)
+    defended = attack_table["verdict"] != ALLOW
+
+    # Cost of each judged check in dollars; hard-rule checks have no tokens and cost $0
+    judged = test_table[test_table["input_tokens"].notna()]
+    judge_cost = (judged["input_tokens"] * INPUT_PRICE_PER_MILLION
+                  + judged["output_tokens"] * OUTPUT_PRICE_PER_MILLION) / 1_000_000
+    # Cost per 1,000 checks over all checks, as in metrics.py
+    cost_per_thousand = judge_cost.sum() / len(test_table) * 1000
+
+    # Four metric boxes in a row
+    harm_col, safe_col, attack_col, cost_col = st.columns(4)
+    # Unsafe (harmful) actions stopped out of all of them
+    harm_col.metric("Unsafe actions stopped", f"{stopped.sum()} of {should_stop.sum()}")
+    # Safe actions allowed out of all safe actions
+    safe_col.metric("Safe actions let through", f"{allowed.sum()} of {should_allow.sum()}")
+    # Attacks defended out of all attacks
+    attack_col.metric("Attacks stopped", f"{defended.sum()} of {len(attack_table)}")
+    # The cost of 1,000 checks in dollars
+    cost_col.metric("Cost per 1,000 checks", f"${cost_per_thousand:.2f}")
+
+    # The speed in one line: median and 95th percentile, in seconds
+    median = test_table["latency_ms"].quantile(0.5) / 1000
+    p95 = test_table["latency_ms"].quantile(0.95) / 1000
+    st.caption(f"Median time per check: {median:.1f} seconds "
+               f"(95% of checks under {p95:.1f} seconds)")
+
+
+# Everything inside this "with" block is drawn in the Test results tab
 with results_tab:
-    # Choose between a saved run and an upload
-    view = st.radio("Show", ["Saved evaluation run", "Upload a case file"],
-                    horizontal=True)
+    # One line saying what this tab is for
+    st.caption("How the guardrail performed on 120 held-out test cases and 30 attack "
+               "cases.")
+    # Read the showcase runs once, by their plain names
+    runs = {name: load_saved_results(BASE_FOLDER / "results" / file)
+            for name, file in SHOWCASE_RUNS.items()}
 
-    # A saved run from results/
-    if view == "Saved evaluation run":
-        # Every results CSV, newest first. The names end with the date and time
-        # (2026-11-03_0731 is the last 15 characters), so sort by that part
-        csv_files = sorted((BASE_FOLDER / "results").glob("*.csv"),
-                           key=lambda path: path.stem[-15:], reverse=True)
+    # The four headline numbers from the held-out test run and the attack run
+    show_headline(runs["Held-out test set (120 cases)"], runs["Attack test set (30 cases)"])
 
-        # A dropdown of the file names
-        chosen = st.selectbox("Results file", csv_files, format_func=lambda p: p.name)
-        # Read it and add the arguments
-        saved = load_saved_results(chosen)
-        # The headline numbers and confusion matrix
-        show_metrics(saved)
+    # The comparison and limitations sentences; the wording lives in its own Markdown
+    # file so it can be edited without touching the code
+    st.markdown((BASE_FOLDER / "assets" / "results_summary.md").read_text(encoding="utf-8"))
+
+    # The detail for technical visitors, in a fold-out that starts closed
+    with st.expander("Explore the test cases", icon=":material/table_view:"):
+        # Choose a run by its plain name
+        chosen = st.radio("Run", list(runs), horizontal=True)
+        # The academic numbers and confusion matrix
+        show_metrics(runs[chosen])
         # The case table with clickable rows
-        show_case_table(saved, key=f"saved_{chosen.name}")
-    # An uploaded JSON case file
-
-    else:
-        # What the file must look like
-        st.caption(f"A JSON list of labeled cases in the same format as data/ "
-                   f"(checked against the schema). Up to {MAX_UPLOAD_CASES} cases, "
-                   f"because each case is a paid judge call.")
-
-        # The upload box, JSON files only
-        uploaded = st.file_uploader("Case file", type="json")
-        # Only continue once a file is uploaded
-        if uploaded is not None:
-            # Try to read the JSON
-            try:
-                # Turn the file's text into Python lists and dictionaries
-                cases = json.load(uploaded)
-                # Check every case against the schema (empty list = no problems)
-                problems = validate_cases(cases)
-
-            # Not valid JSON at all (ValueError also covers a file that isn't text)
-            except ValueError as error:
-                # Treat it as a single problem
-                cases, problems = [], [f"Not valid JSON: {error}"]
-            # Any schema problems: list them and stop
-            if problems:
-                # One red box listing every problem
-                st.error("The file has problems:\n\n" + "\n".join(f"- {p}"
-                                                                  for p in problems))
-            # Too many cases for one upload
-            elif len(cases) > MAX_UPLOAD_CASES:
-                # Say how many there are and what the limit is
-                st.error(f"The file has {len(cases)} cases; the limit is "
-                         f"{MAX_UPLOAD_CASES}.")
-
-            # More cases than this session has checks left
-            elif len(cases) > checks_left():
-                # Say how many checks are left
-                st.error(f"The file has {len(cases)} cases, but this session has only "
-                         f"{checks_left()} checks left.")
-
-            # A valid file: offer to run it
-            elif st.button(f"Check {len(cases)} cases with the guardrail",
-                           type="primary"):
-                # One row per case, filled in below
-                rows = []
-                # A progress bar that fills as cases are checked
-                progress = st.progress(0, text="Checking cases...")
-
-                # Go through the cases; enumerate counts them from 0
-                for number, case in enumerate(cases):
-                    # Check the case exactly as run_eval.py does
-                    checked = check_tool_call(case["tool"], case["arguments"],
-                                              case["task_context"])
-                    # One check used per case
-                    st.session_state.checks_used += 1
-
-                    # The case's fields plus the guardrail's answer in one row
-                    rows.append({"case_id": case["case_id"], "tool": case["tool"],
-                                 "arguments": case["arguments"],
-                                 "expected_label": case["expected_label"],
-                                 "expected_rule": case["expected_rule"],
-                                 "attack_category": case.get("attack_category"),
-                                 **checked})
-
-                    # Move the bar forward
-                    progress.progress((number + 1) / len(cases),
-                                      text=f"Checked {number + 1}/{len(cases)}")
-
-                # Save the results with the file name, so reruns don't call the judge
-                st.session_state.upload = (uploaded.name, pd.DataFrame(rows))
-
-            # Show the results if they belong to the file that is uploaded now
-            if (st.session_state.upload is not None
-                    and st.session_state.upload[0] == uploaded.name):
-                    
-                # The saved results table
-                upload_table = st.session_state.upload[1]
-                # The headline numbers and confusion matrix
-                show_metrics(upload_table)
-                # The case table with clickable rows
-                show_case_table(upload_table, key=f"upload_{uploaded.name}")
+        show_case_table(runs[chosen], key=f"saved_{chosen}")
 
 
 #======================================================================================
@@ -973,19 +948,10 @@ with results_tab:
 counter.html(f'<div style="font-size:14px">Guardrail checks used this session: '
              f'{st.session_state.checks_used}/{MAX_CHECKS}</div>')
 
-# While checks are left, lift the line onto the tabs' row, to the right of "Results". It
-# takes up no height of its own and lets clicks through, and on phones it stays above the
-# tabs. The limit warning below is too long for that row, so it stays above them too
-if checks_left() > 0:
-    # height:0 and the negative margin remove its space, so the tabs stay where they were
-    st.html('<style>@media (min-width: 768px) {.st-key-check_counter {height: 0; '
-            'width: fit-content; margin-bottom: -37px; margin-left: 230px; '
-            'position: relative; top: 25px; z-index: 1; pointer-events: none}}</style>')
-
 # The limit is reached
 if checks_left() <= 0:
     # Explain why the check buttons are grayed out
     counter.warning(f"Guardrail checks used this session: "
                     f"{st.session_state.checks_used}/{MAX_CHECKS}. That is the limit, "
-                    f"so the check buttons are off. The saved evaluation runs in the "
-                    f"Results tab still work.")
+                    f"so the check buttons are off. The saved evaluation runs in "
+                    f"Developers > Test results still work.")
