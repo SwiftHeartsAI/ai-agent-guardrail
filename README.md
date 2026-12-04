@@ -115,3 +115,5 @@ Held-out test set (120 cases), hard rules plus the few-shot judge:
 ## License
 
 MIT (see `LICENSE`).
+
+*Created with assistance from Claude Code

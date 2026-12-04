@@ -186,8 +186,17 @@ def count_agent_checks():
     st.session_state.run_checks = total
 
 
-# The guardrail flow diagram, under the heading, filling the width of the page
-st.image(str(BASE_FOLDER / "assets" / "figure_1.png"))
+# The guardrail flow diagram in a fold-out under the heading, closed at first so the
+# tabs are in view; once opened, the image fills the width of the page
+with st.expander("Guardrail architectural diagram", icon=":material/account_tree:"):
+    # The diagram image
+    st.image(str(BASE_FOLDER / "assets" / "figure_1.png"))
+
+# The business use case in a second fold-out, also closed at first. The wording lives
+# in its own Markdown file so it can be edited without touching the code
+with st.expander("Business use case", icon=":material/business_center:"):
+    # Read the file and show it as formatted text
+    st.markdown((BASE_FOLDER / "assets" / "business_use_case.md").read_text(encoding="utf-8"))
 
 # An empty spot for the check counter, just above the tabs. It is filled at the very end
 # of the file, after this rerun's checks have been counted, so it is never one behind
