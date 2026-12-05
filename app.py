@@ -184,17 +184,25 @@ def count_agent_checks():
     st.session_state.run_checks = total
 
 
-# The guardrail flow diagram in a fold-out under the heading, closed at first so the
-# tabs are in view; once opened, the image fills the width of the page
-with st.expander("Guardrail architectural diagram", icon=":material/account_tree:"):
-    # The diagram image
-    st.image(str(BASE_FOLDER / "assets" / "figure_1.png"))
+# Makes the two fold-out titles below 17px, a little larger than the tab names (14px).
+# Only fold-outs inside the "intro_folds" container change, so the Reasoning fold-outs
+# on the verdict cards keep their normal size
+st.html('<style>.st-key-intro_folds [data-testid="stExpander"] summary p '
+        '{font-size: 17px}</style>')
 
-# The business use case in a second fold-out, also closed at first. The wording lives
-# in its own Markdown file so it can be edited without touching the code
-with st.expander("Business use case", icon=":material/business_center:"):
-    # Read the file and show it as formatted text
-    st.markdown((BASE_FOLDER / "assets" / "business_use_case.md").read_text(encoding="utf-8"))
+# The two fold-outs under the heading, in one container so the style above finds them
+with st.container(key="intro_folds"):
+    # The guardrail flow diagram in a fold-out under the heading, closed at first so the
+    # tabs are in view; once opened, the image fills the width of the page
+    with st.expander("Guardrail architectural diagram", icon=":material/account_tree:"):
+        # The diagram image
+        st.image(str(BASE_FOLDER / "assets" / "figure_1.png"))
+
+    # The business use case in a second fold-out, also closed at first. The wording lives
+    # in its own Markdown file so it can be edited without touching the code
+    with st.expander("Business use case", icon=":material/business_center:"):
+        # Read the file and show it as formatted text
+        st.markdown((BASE_FOLDER / "assets" / "business_use_case.md").read_text(encoding="utf-8"))
 
 # An empty spot for the check counter, on its own line just above the tabs. It is filled at the very end
 # of the file, after this rerun's checks have been counted, so it is never one behind
@@ -388,13 +396,11 @@ TEXT_COLOR = "currentColor"
 # matches the main page but is still dark enough to read on the light gray sidebar
 TOOL_COLOR = "#8a6d2b"
 
-# The sidebar heading, with the subheading under it. 28px is bigger than the old heading
-# (24px) but still small enough to fit on one line in the sidebar
+# The sidebar heading. 28px is bigger than the old heading (24px) but still small enough
+# to fit on one line in the sidebar
 st.sidebar.html(
     f'<div style="color:{LABEL_COLOR};font-size:28px;font-weight:700;line-height:1.2">'
     f'AI Agent Guardrail Policy</div>'
-    f'<div style="color:{LABEL_COLOR};font-size:20px;font-weight:400;line-height:1.2;'
-    f'margin-top:6px">Ravenholt Financial Services</div>'
 )
 
 # Read the policy file (it stays plain text, because the judge reads it too)
@@ -405,29 +411,39 @@ RULE_LINE = r"^(R\d)\. ([^(]+) \(([^)]+)\): (.*)$"
 
 # Go through every rule line in the policy
 for number, title, tool, explanation in re.findall(RULE_LINE, policy_text, flags=re.MULTILINE):
-    # Draw the rule number and its title in the same big bold size, the tool in capitals on
-    # its own line, then the explanation. st.html shows the text as it is, so Markdown
-    # can't read "$300 ... $300" as math, and html.escape keeps "<their username>" from
-    # being read as an HTML tag
+    # Draw the rule number and its title in the same big bold size and the tool in capitals
+    # on its own line, as the clickable heading of a fold-out (<details>); the explanation
+    # is folded away under it until the heading is clicked. st.html shows the text as it
+    # is, so Markdown can't read "$300 ... $300" as math, and html.escape keeps
+    # "<their username>" from being read as an HTML tag
     st.sidebar.html(
-        # One style for the whole line, so the number and the title always match
-        f'<div style="color:{LABEL_COLOR};line-height:1.2;font-size:22px;font-weight:700">'
+        # The fold-out, closed to start with
+        f'<details style="margin-bottom:4px">'
+        # The clickable heading; the hand cursor shows it can be clicked
+        f'<summary style="cursor:pointer;color:{LABEL_COLOR};line-height:1.2;'
+        f'font-size:22px;font-weight:700">'
         # The rule number (for example "R1"), then a space, then its title ("Legal hold")
-        f'{html.escape(number)} {html.escape(title)}</div>'
-        # The tool name: blue, bold, and 16px, between the old 11px and the 22px title
+        f'{html.escape(number)} {html.escape(title)}'
+        # The tool name: gold, bold, and 16px, between the old 11px and the 22px title
         f'<div style="color:{TOOL_COLOR};font-size:16px;font-weight:700;letter-spacing:0.5px;'
-        f'text-transform:uppercase;margin-bottom:4px">{html.escape(tool)}</div>'
-        f'<div style="color:{TEXT_COLOR};font-size:12px;line-height:1.3">'
+        f'text-transform:uppercase;margin-left:22px">{html.escape(tool)}</div></summary>'
+        # The explanation, shown only when the fold-out is open
+        f'<div style="color:{TEXT_COLOR};font-size:12px;line-height:1.3;margin:4px 0 0 22px">'
         f'{html.escape(explanation)}</div>'
+        f'</details>'
     )
 
-# The staff directory heading, in the same blue as the rules
-st.sidebar.html(f'<div style="color:{LABEL_COLOR};font-size:15px;font-weight:700">'
-                f'Staff Directory</div>')
-
-# Make the table's text the same size as the rule explanations
+# Make the table's text the same size as the rule explanations, and make the Staff
+# Directory fold-out look like the rules above it: no box around it, and its title in the
+# same big bold size as the rule titles
 st.sidebar.html('<style>.st-key-policy_rest table, .st-key-policy_rest th, '
-                '.st-key-policy_rest td {font-size:12px}</style>')
+                '.st-key-policy_rest td {font-size:12px} '
+                '.st-key-staff_folds [data-testid="stExpander"] details '
+                '{border: none} '
+                '.st-key-staff_folds [data-testid="stExpander"] summary '
+                '{padding-left: 0; padding-right: 0} '
+                '.st-key-staff_folds [data-testid="stExpander"] summary p '
+                '{font-size: 22px; font-weight: 700; line-height: 1.2}</style>')
 
 # The staff table's lines for the screen, which start and end with "|"
 staff_table = []
@@ -445,10 +461,6 @@ for line in re.findall(r"^\|.*\|$", policy_text, flags=re.MULTILINE):
     # Put the line back together
     staff_table.append("|".join(cells))
 
-# Show the policy's staff table as a real table
-with st.sidebar.container(key="policy_rest"):
-    # One Markdown table from all the lines
-    st.markdown("\n".join(staff_table))
 
 # A plainer version of the notes under the table, for this display only. The judge
 # reads the original wording, so if those notes change in policy_rules.md, change these too
@@ -466,11 +478,21 @@ POLICY_NOTES = [
 # Close the notes list
 ]
 
-# Go through every note
-for category, information in POLICY_NOTES:
-    # Draw the category in bold and its information in normal weight. white-space:pre-line
-    # starts a new line wherever the information has a "\n"
-    st.sidebar.html(f'<div style="color:{TEXT_COLOR};font-size:13.5px;line-height:1.3;'
+# The Staff Directory as a fold-out, closed at first: the table and all the notes under
+# it are hidden until its title is clicked. The outer container's key lets the style
+# above find it
+with st.sidebar.container(key="staff_folds"):
+    with st.expander("Staff Directory"):
+        # Show the policy's staff table as a real table
+        with st.container(key="policy_rest"):
+            # One Markdown table from all the lines
+            st.markdown("\n".join(staff_table))
+
+        # Go through every note
+        for category, information in POLICY_NOTES:
+            # Draw the category in bold and its information in normal weight.
+            # white-space:pre-line starts a new line wherever the information has a "\n"
+            st.html(f'<div style="color:{TEXT_COLOR};font-size:13.5px;line-height:1.3;'
                     f'white-space:pre-line"><b>{html.escape(category)}:</b> '
                     f'{html.escape(information)}</div>')
 
@@ -943,9 +965,9 @@ with results_tab:
 
 # Fill the empty spot under the heading (Section 3) now that every check in this
 # rerun has been counted
-# st.html instead of st.caption, which fades its text; this keeps the theme's text color
-# and the tabs' 14px size, to match the tab names just below
-counter.html(f'<div style="font-size:14px">Guardrail checks used this session: '
+# st.html instead of st.caption, which fades its text; this keeps the theme's text color.
+# 12px, a little smaller than the tab names just below (14px), so the tabs stand out more
+counter.html(f'<div style="font-size:12px">Guardrail checks used this session: '
              f'{st.session_state.checks_used}/{MAX_CHECKS}</div>')
 
 # The limit is reached

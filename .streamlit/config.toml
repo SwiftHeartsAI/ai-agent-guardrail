@@ -12,6 +12,9 @@ backgroundColor = "#0f2540"
 secondaryBackgroundColor = "#1c3553"
 # The text everywhere: light gray
 textColor = "#e3e7ed"
+# The font everywhere, headings included: Playfair Display, an elegant serif like the
+# title on the project banner. The browser loads it from Google Fonts
+font = "Playfair Display:https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;500;600;700&display=swap"
 
 [theme.sidebar]
 # The left pane flips the main page's colors. Its background: the same light gray as the
